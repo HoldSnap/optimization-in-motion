@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10101b">
+<meta name="description" content="Две задачи минимизации с интерактивной 3D-визуализацией, графиками сходимости и таблицами итераций.">
+<title>Оптимизация в движении</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #10101b;
+  --panel: #171724;
+  --panel-2: #1c1c2c;
+  --line: #303044;
+  --text: #f3f2fa;
+  --muted: #acabbe;
+  --mint: #73efd6;
+  --purple: #c3adff;
+  --pink: #ff9fcb;
+  --mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  font-family: "Segoe UI", "Inter", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 290px; background: radial-gradient(ellipse at 87% 1%, #221b3a 0%, transparent 36rem), var(--bg); }
+button, input { font: inherit; }
+button { color: inherit; cursor: pointer; }
+button:disabled { opacity: .43; cursor: default; }
+button:focus-visible, input:focus-visible, canvas:focus-visible, summary:focus-visible, a:focus-visible {
+  outline: 2px solid var(--mint); outline-offset: 3px;
+}
+a { color: var(--mint); }
+.wrap { width: min(1320px, calc(100% - 72px)); margin-inline: auto; }
+.site-header { border-bottom: 1px solid #ffffff11; }
+.bar { height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.brand { display: flex; align-items: center; gap: 11px; font-size: .96rem; font-weight: 650; }
+.brand-icon {
+  display: grid; place-items: center; width: 35px; height: 35px; border-radius: 10px;
+  color: var(--mint); border: 1px solid #73efd650; background: #73efd611;
+  font: 1.48rem Georgia, serif;
+}
+.jump { color: var(--muted); font-size: .9rem; text-decoration: none; }
+.jump:hover { color: var(--mint); }
+.intro { padding: clamp(29px, 4vw, 61px) 0 27px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(2.4rem, 5.2vw, 5rem); letter-spacing: -.071em; line-height: .96; font-weight: 730; }
+h1 span { color: var(--mint); }
+.intro p { margin-top: 15px; color: var(--muted); max-width: 650px; line-height: 1.55; }
+.tabs { display: flex; gap: 6px; align-items: center; width: fit-content; max-width: 100%; padding: 5px;
+  border: 1px solid var(--line); background: #151522; border-radius: 13px; margin-bottom: 17px; }
+.tab, .toggle, .small-button {
+  background: transparent; padding: 8px 13px; border-radius: 8px; border: 1px solid transparent;
+  white-space: nowrap; font-size: .88rem; font-weight: 650;
+}
+.tab { padding: 10px 15px; color: var(--muted); }
+.tab[aria-pressed="true"] { color: var(--mint); background: #263638; border-color: #3a5557; }
+.toggle { padding: 6px 9px; color: var(--muted); }
+.toggle[aria-pressed="true"] { color: var(--purple); background: #29233d; border-color: #453958; }
+.tab:hover, .toggle:hover, .small-button:hover:not(:disabled) { color: var(--text); border-color: #67647e; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(307px, .435fr); gap: 16px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 17px; min-width: 0; overflow: hidden; }
+.scene-head, .stats, .chart-panel, .method { padding: 17px 19px; }
+.scene-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 76px; }
+h2 { font-size: 1.04rem; letter-spacing: -.02em; }
+.formula { margin-top: 5px; color: var(--purple); font: .9rem/1.45 var(--mono); overflow-wrap: anywhere; }
+.mode, .chart-mode { display: flex; flex-wrap: wrap; gap: 3px; }
+.mode[hidden] { display: none; }
+.stage { position: relative; background: radial-gradient(ellipse at 54% 37%, #24213b, #131320 74%);
+  border-block: 1px solid #2c2b43; }
+#scene { display: block; width: 100%; height: clamp(370px, 40vw, 536px); touch-action: none; cursor: grab; }
+#scene:active { cursor: grabbing; }
+.scene-tools { position: absolute; display: grid; top: 12px; right: 12px; gap: 5px; }
+.scene-tools button { display: grid; place-items: center; width: 33px; height: 31px; border: 1px solid #48455e;
+  background: #171724e8; border-radius: 7px; color: var(--muted); font: 1.05rem var(--mono); }
+.scene-tools button:hover { color: var(--mint); border-color: var(--mint); }
+.scene-key { display: flex; flex-wrap: wrap; gap: 7px 15px; padding: 10px 18px 12px; color: var(--muted); font-size: .82rem; }
+.legend-item { display: flex; align-items: center; gap: 7px; }
+.dot { height: 8px; width: 8px; border-radius: 50%; display: inline-block; background: var(--mint); }
+.dot.end { background: var(--pink); }
+.dot.path { width: 15px; height: 2px; border-radius: 2px; background: var(--purple); }
+.scene-note { margin-left: auto; }
+.playback { display: grid; grid-template-columns: auto 1fr auto; gap: 10px 13px; align-items: center;
+  padding: 13px 15px; border-top: 1px solid var(--line); background: #191926; }
+.buttons { display: flex; gap: 5px; align-items: center; }
+.small-button { border-color: #45445a; color: var(--muted); padding: 7px 10px; }
+.play-button { background: var(--mint); color: #142927; border-color: var(--mint); min-width: 79px; }
+.play-button:hover:not(:disabled) { background: #a3ffeb; color: #102724; }
+.step-readout { font: .85rem var(--mono); color: var(--muted); white-space: nowrap; }
+input[type="range"] { width: 100%; accent-color: var(--mint); margin: 0; cursor: pointer; }
+.stack { display: grid; gap: 16px; grid-template-rows: auto auto; align-content: start; min-width: 0; }
+.stats { display: grid; gap: 12px; }
+.stats-header, .chart-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.iteration-num { font: .86rem var(--mono); color: var(--purple); }
+.metric-main { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.metric-main strong { font: 700 clamp(1.6rem, 3vw, 2.45rem)/1.02 var(--mono); color: var(--mint); letter-spacing: -.05em; }
+.metric-main label { color: var(--muted); font: .85rem var(--mono); }
+.coords { display: flex; gap: 7px; flex-wrap: wrap; }
+.coord { flex: 1 1 auto; background: #1f1f30; border: 1px solid #313145; border-radius: 8px; padding: 7px 8px;
+  font: .84rem var(--mono); min-width: 70px; }
+.coord span { margin-right: 5px; color: var(--purple); }
+.condition { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+  border-top: 1px solid var(--line); padding-top: 10px; color: var(--muted); font-size: .86rem; }
+.condition strong { color: var(--pink); font-weight: 650; }
+.condition strong.done { color: var(--mint); }
+.chart-panel { display: grid; gap: 8px; }
+.chart-mode { justify-content: end; }
+.chart-frame { position: relative; }
+#chart { width: 100%; height: 183px; display: block; cursor: crosshair; }
+.tooltip { position: absolute; top: 4px; padding: 5px 7px; background: #10101b; color: var(--text);
+  border: 1px solid #514961; border-radius: 6px; font: .79rem var(--mono); pointer-events: none; white-space: nowrap; }
+.caption { color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.method { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 13px 25px; }
+.method h3 { font-size: .9rem; color: var(--text); margin-bottom: 5px; }
+.method p { color: var(--muted); line-height: 1.54; font-size: .92rem; }
+.method .formula { color: var(--mint); }
+details { margin: 16px 0 38px; }
+summary { padding: 15px 19px; cursor: pointer; font-weight: 650; }
+.table-scroll { overflow: auto; }
+table { width: 100%; min-width: 600px; border-collapse: collapse; text-align: right; font: .86rem var(--mono); }
+th, td { padding: 9px 13px; border-top: 1px solid var(--line); }
+th { background: var(--panel-2); color: var(--purple); font-weight: 600; }
+td:first-child, th:first-child { text-align: center; }
+tr.current { background: #23403d; color: var(--mint); }
+td button { color: inherit; background: transparent; border: 1px solid #67667c; border-radius: 5px; padding: 2px 6px; }
+td button:hover { border-color: var(--mint); }
+.footer { padding-bottom: 22px; color: var(--muted); font-size: .87rem; }
+@media (max-width: 1050px) {
+  .wrap { width: calc(100% - 38px); }
+  .scene-head { flex-wrap: wrap; }
+  .playback { grid-template-columns: 1fr auto; }
+  .playback input { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 770px) {
+  .layout { grid-template-columns: 1fr; }
+  .stack { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .scene-head { min-height: 0; }
+  .chart-header { flex-wrap: wrap; }
+  #scene { height: 390px; }
+  .playback { grid-template-columns: auto 1fr auto; }
+  .playback input { grid-column: auto; grid-row: auto; }
+}
+@media (max-width: 520px) {
+  .wrap { width: calc(100% - 24px); }
+  .bar { height: 56px; }
+  .tabs { width: 100%; }
+  .tab { flex: 1; white-space: normal; font-size: .83rem; padding: 8px 5px; }
+  .stack, .method { grid-template-columns: 1fr; }
+  .scene-head, .stats, .chart-panel, .method { padding: 13px; }
+  #scene { height: 340px; }
+  .playback { grid-template-columns: 1fr auto; }
+  .playback input { grid-column: 1 / -1; grid-row: 2; }
+  .scene-note { margin-left: 0; flex-basis: 100%; }
+  .jump { font-size: .78rem; }
+}
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap bar">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">∇</span> Методы оптимизации</div>
+    <a class="jump" href="#iterations">Таблица итераций</a>
+  </div>
+</header>
+<main class="wrap">
+  <section class="intro" aria-labelledby="title">
+    <h1 id="title">Оптимизация <span>в движении</span></h1>
+    <p>Посмотрите, как меняются точка и значение функции на каждом шаге двух методов спуска.</p>
+  </section>
+  <div class="tabs" role="group" aria-label="Задача">
+    <button class="tab" data-task="0" aria-pressed="true">Наискорейший спуск</button>
+    <button class="tab" data-task="1" aria-pressed="false">Градиентный спуск</button>
+  </div>
+  <div class="layout">
+    <section class="panel" aria-labelledby="scene-title">
+      <div class="scene-head">
+        <div>
+          <h2 id="scene-title">Поверхность функции</h2>
+          <p class="formula" id="formula">f(x, y) = 3x² − 3xy + 4y² − 2x + y</p>
+        </div>
+        <div class="mode" id="view-mode" role="group" aria-label="Вид для второй задачи" hidden>
+          <button class="toggle" data-view="trajectory" aria-pressed="true">Траектория</button>
+          <button class="toggle" data-view="slice" aria-pressed="false">Сечение</button>
+        </div>
+      </div>
+      <div class="stage">
+        <canvas id="scene" tabindex="0" role="img" aria-label="Трёхмерная поверхность и точки итераций. Стрелки вращают, плюс и минус меняют масштаб."></canvas>
+        <div class="scene-tools" aria-label="Камера">
+          <button type="button" data-camera="in" title="Приблизить" aria-label="Приблизить">+</button>
+          <button type="button" data-camera="out" title="Отдалить" aria-label="Отдалить">−</button>
+          <button type="button" data-camera="reset" title="Сбросить вид" aria-label="Сбросить вид">↺</button>
+        </div>
+      </div>
+      <div class="scene-key">
+        <span class="legend-item"><i class="dot"></i>Старт</span>
+        <span class="legend-item"><i class="dot path"></i>Путь спуска</span>
+        <span class="legend-item"><i class="dot end"></i>Остановка</span>
+        <span class="scene-note" id="scene-note">Перетащите, чтобы повернуть</span>
+      </div>
+      <div class="playback" aria-label="Управление итерациями">
+        <div class="buttons">
+          <button type="button" class="small-button" id="previous" aria-label="Предыдущая итерация">−1</button>
+          <button type="button" class="small-button play-button" id="play" aria-label="Воспроизвести итерации">Пуск</button>
+          <button type="button" class="small-button" id="next" aria-label="Следующая итерация">+1</button>
+        </div>
+        <input id="step" type="range" min="0" max="6" value="0" aria-label="Итерация">
+        <div class="step-readout" id="step-readout">0 / 6</div>
+      </div>
+    </section>
+    <aside class="stack" aria-label="Результаты">
+      <section class="panel stats" aria-labelledby="stats-title">
+        <div class="stats-header"><h2 id="stats-title">Текущая итерация</h2><span class="iteration-num" id="iteration"></span></div>
+        <div class="metric-main"><label>f(Pₖ)</label><strong id="metric">0,000000</strong></div>
+        <div class="coords" id="coords"></div>
+        <div class="coords" id="derivatives"></div>
+        <div class="condition"><span id="criterion"></span><strong id="status"></strong></div>
+      </section>
+      <section class="panel chart-panel" aria-labelledby="chart-title">
+        <div class="chart-header">
+          <h2 id="chart-title">Сходимость</h2>
+          <div class="chart-mode" role="group" aria-label="Величина на графике">
+            <button type="button" class="toggle" data-chart="value" aria-pressed="true">f(Pₖ)</button>
+            <button type="button" class="toggle" data-chart="gradient" aria-pressed="false">‖∇f‖∞</button>
+          </div>
+        </div>
+        <div class="chart-frame">
+          <canvas id="chart" role="img" aria-label="График значения функции по итерациям"></canvas>
+          <div id="tooltip" class="tooltip" hidden></div>
+        </div>
+        <p id="chart-caption" class="caption">Нажмите на точку, чтобы перейти к той итерации.</p>
+      </section>
+    </aside>
+  </div>
+  <section class="panel method" aria-label="Решение">
+    <div><h3>Как выбираем шаг</h3><p id="method"></p><p class="formula" id="alpha"></p></div>
+    <div><h3>Точный минимум</h3><p id="exact"></p></div>
+  </section>
+  <details class="panel" id="iterations">
+    <summary>Таблица итераций</summary>
+    <div class="table-scroll"><table id="iteration-table" aria-label="Координаты, значение функции, градиент и шаг"></table></div>
+  </details>
+</main>
+<script>
+"use strict";
+const f1 = ([x, y]) => 3*x*x - 3*x*y + 4*y*y - 2*x + y;
+const g1 = ([x, y]) => [6*x - 3*y - 2, -3*x + 8*y + 1];
+const f2 = ([x, y, z]) => x**4 + y*y + z*z + x*y + y*z;
+const g2 = ([x, y, z]) => [4*x**3 + y, 2*y + x + z, 2*z + y];
+const gradientMax = (gradient) => Math.max(...gradient.map(Math.abs));
+const tasks = [
+  {
+    f: f1, gradient: g1, start: [0, 0], eps: .01,
+    step: ([a, b]) => (a*a + b*b)/(6*a*a - 6*a*b + 8*b*b),
+    formula: "f(x, y) = 3x² − 3xy + 4y² − 2x + y",
+    method: "На каждом шаге минимизируем функцию вдоль антиградиента. Начальная точка (0; 0) взята из примера студента.",
+    exact: "В точке (1/3; 0) функция равна −1/3.",
+  },
+  {
+    f: f2, gradient: g2, start: [0, 1, 0], eps: .05,
+    step: () => .5,
+    formula: "f(x, y, z) = x⁴ + y² + z² + xy + yz",
+    method: "При α = 1 функция в пробной точке возрастает с 1 до 5. Делим шаг пополам и используем α = 0,5.",
+    exact: "Функция равна −1/36 в двух точках, где x = ±1/√6, y = −2x/3, z = x/3. Из (0; 1; 0) спуск идёт к точке с отрицательным x.",
+  },
+];
+
+function solve(task) {
+  const rows = [];
+  let point = task.start;
+  for (let k = 0; k < 100; k++) {
+    const gradient = task.gradient(point);
+    const norm = gradientMax(gradient);
+    const alpha = norm < task.eps ? null : task.step(gradient);
+    rows.push({point, value: task.f(point), gradient, norm, alpha});
+    if (alpha === null) return rows;
+    point = point.map((coordinate, i) => coordinate - alpha*gradient[i]);
+  }
+  throw new Error("Условие остановки не достигнуто");
+}
+
+const solutions = tasks.map(solve);
+const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
+const fmt = (n, digits = 6) => (Math.abs(n) < .5*10**(-digits) ? 0 : n)
+  .toFixed(digits).replace(".", ",").replace("-", "−");
+const q = (selector) => document.querySelector(selector);
+const qa = (selector) => [...document.querySelectorAll(selector)];
+const scene = q("#scene");
+const chart = q("#chart");
+const theme = {mint: "#73efd6", purple: "#c3adff", pink: "#ff9fcb", label: "#c4c0d8"};
+const initialCamera = {azimuth: -.68, tilt: .69, zoom: 1};
+const state = {task: 0, step: 0, view: "trajectory", chart: "value", camera: {...initialCamera}, timer: null};
+let scenePoints = [];
+let chartPoints = [];
+let surfaceCache;
+let raf = 0;
+
+const getRows = () => solutions[state.task];
+const surfaceView = () => state.task === 0 || state.view === "slice";
+
+function makeModel() {
+  const rows = getRows();
+  if (!surfaceView()) {
+    return {
+      bounds: [[-.57, .10], [-.10, 1.09], [-.56, .10]],
+      labels: ["x", "y", "z"],
+      points: rows.map(row => row.point),
+      surface: null,
+    };
+  }
+  const f = state.task === 0 ? f1 : ([x, y]) => f2([x, y, -y/2]);
+  const xy = state.task === 0 ? [[-.43, .97], [-.56, .56]] : [[-.91, .91], [-1.12, 1.12]];
+  const divisions = 30;
+  const grid = Array.from({length: divisions + 1}, (_, i) =>
+    Array.from({length: divisions + 1}, (_, j) => {
+      const x = xy[0][0] + i*(xy[0][1] - xy[0][0])/divisions;
+      const y = xy[1][0] + j*(xy[1][1] - xy[1][0])/divisions;
+      return [x, y, f([x, y])];
+    })
+  );
+  const heights = grid.flat().map(p => p[2]);
+  return {
+    bounds: [...xy, [Math.min(...heights) - .08, Math.max(...heights)]],
+    labels: ["x", "y", "f"],
+    points: rows.map(({point: [x, y]}) => [x, y, f([x, y])]),
+    surface: grid,
+  };
+}
+
+function canvasBox(canvas) {
+  const {width, height} = canvas.getBoundingClientRect();
+  const scale = Math.min(window.devicePixelRatio || 1, 2);
+  const targetWidth = Math.max(1, Math.round(width*scale));
+  const targetHeight = Math.max(1, Math.round(height*scale));
+  if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  return {ctx, width, height};
+}
+
+function line(ctx, color, weight, points) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = weight;
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+  ctx.stroke();
+}
+
+function circle(ctx, [x, y], radius, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, 2*Math.PI);
+  ctx.fill();
+}
+
+function ticksBetween([lo, hi], size = 4) {
+  const approx = (hi - lo)/size;
+  const magnitude = 10**Math.floor(Math.log10(approx));
+  const step = ([1, 2, 2.5, 5, 10].find(factor => factor*magnitude >= approx))*magnitude;
+  const ticks = [];
+  for (let v = Math.ceil((lo - 1e-10)/step)*step; v <= hi + 1e-10; v += step) ticks.push(v);
+  return ticks;
+}
+
+function projection(bounds, {width, height}, camera) {
+  function transform(point) {
+    const [x,y,z] = point.map((v, i) => {
+      const [min, max] = bounds[i];
+      return (v - (min + max)/2)/(max - min)*(i === 2 ? 1.12 : 2);
+    });
+    const xr = Math.cos(camera.azimuth)*x - Math.sin(camera.azimuth)*y;
+    const yr = Math.sin(camera.azimuth)*x + Math.cos(camera.azimuth)*y;
+    const v = Math.cos(camera.tilt)*z - Math.sin(camera.tilt)*yr;
+    const depth = Math.sin(camera.tilt)*z + Math.cos(camera.tilt)*yr;
+    return [xr, -v, depth];
+  }
+  const corners = bounds[0].flatMap(x => bounds[1].flatMap(y => bounds[2].map(z => transform([x,y,z]))));
+  const dx = Math.max(...corners.map(p => Math.abs(p[0])));
+  const dy = Math.max(...corners.map(p => Math.abs(p[1])));
+  const s = Math.min((width-65)/(2*dx), (height-68)/(2*dy))*camera.zoom;
+  return (point) => {
+    const [x, y, d] = transform(point);
+    return [width*.49 + x*s, height*.49 + y*s, d];
+  };
+}
+
+function drawAxes(ctx, bounds, labels, project) {
+  const [x, y, z] = bounds;
+  const [x0, x1] = x;
+  const [y0, y1] = y;
+  const [z0, z1] = z;
+  const base = [[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z0]];
+  ctx.beginPath();
+  base.map(project).forEach(([px,py], i) => i === 0 ? ctx.moveTo(px,py) : ctx.lineTo(px,py));
+  ctx.fillStyle = "#1a182c77";
+  ctx.fill();
+  line(ctx, "#676184", 1, base.map(project));
+  const axes = [
+    {bounds: x, at: v => [v,y0,z0], across: v => [v,y1,z0], dx: 4, dy: 17},
+    {bounds: y, at: v => [x1,v,z0], across: v => [x0,v,z0], dx: 11, dy: 10},
+    {bounds: z, at: v => [x0,y0,v], across: v => [x0,y1,v], dx: -25, dy: 0},
+  ];
+  ctx.font = "11px system-ui";
+  const axisLabels = axes.map(({bounds: limits, at, across, dx, dy}, index) => {
+    const ticks = ticksBetween(limits);
+    for (const tick of ticks) {
+      const start = project(at(tick));
+      line(ctx, "#57516f55", 1, [start, project(across(tick))]);
+      ctx.fillStyle = "#b1a9c5";
+      ctx.fillText(fmt(tick, 2).replace(/,?0+$/, "").replace(/^$/, "0"), start[0]+dx, start[1]+dy);
+    }
+    const edge = project(at(limits[1]));
+    line(ctx, "#8c82ac", 1, [project(at(limits[0])), edge]);
+    return [labels[index], edge[0]+dx*1.25, edge[1]+dy*1.5-6];
+  });
+  line(ctx, "#77709244", 1, [[x1,y1,z0],[x1,y1,z1],[x0,y1,z1],[x0,y1,z0]].map(project));
+  return axisLabels;
+}
+
+function drawSurface(ctx, {bounds, surface}, project) {
+  const [, , [min, max]] = bounds;
+  const points = surface.map(row => row.map(project));
+  const tiles = [];
+  for (let i = 0; i < surface.length - 1; i++) {
+    for (let j = 0; j < surface[i].length - 1; j++) {
+      const vertices = [points[i][j], points[i+1][j], points[i+1][j+1], points[i][j+1]];
+      const depth = vertices.reduce((total, vertex) => total + vertex[2], 0)/4;
+      const value = (surface[i][j][2] + surface[i+1][j+1][2])/2;
+      tiles.push({vertices, depth, t: clamp((value-min)/(max-min), 0, 1)});
+    }
+  }
+  tiles.sort((a,b) => a.depth-b.depth);
+  for (const {vertices, t} of tiles) {
+    ctx.beginPath();
+    vertices.forEach(([x,y], i) => i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y));
+    ctx.closePath();
+    ctx.fillStyle = `hsl(${251 + 35*t} 58% ${32 + 28*t}% / .9)`;
+    ctx.strokeStyle = `hsl(${244 + 38*t} 64% ${53 + 21*t}% / .63)`;
+    ctx.lineWidth = .55;
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function drawScene() {
+  const box = canvasBox(scene);
+  if (box.width < 5 || box.height < 5) return;
+  const {ctx} = box;
+  surfaceCache ??= makeModel();
+  const project = projection(surfaceCache.bounds, box, state.camera);
+  const axisLabels = drawAxes(ctx, surfaceCache.bounds, surfaceCache.labels, project);
+  if (surfaceCache.surface) drawSurface(ctx, surfaceCache, project);
+  ctx.font = "600 12px system-ui";
+  for (const [label, x, y] of axisLabels) {
+    ctx.strokeStyle = "#181626";
+    ctx.lineWidth = 3;
+    ctx.strokeText(label, x, y);
+    ctx.fillStyle = theme.label;
+    ctx.fillText(label, x, y);
+  }
+  scenePoints = surfaceCache.points.map(project);
+  const current = scenePoints[state.step];
+  const last = scenePoints.length-1;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  line(ctx, "#181626", 6, scenePoints);
+  line(ctx, "#cbadff", 2.4, scenePoints);
+  if (state.step > 0) line(ctx, theme.mint, 2.6, scenePoints.slice(0, state.step+1));
+  scenePoints.forEach((point, i) => {
+    circle(ctx, point, i === 0 || i === last ? 5.5 : 3.2, "#191628");
+    circle(ctx, point, i === 0 || i === last ? 4.3 : 2.3, i === 0 ? theme.mint : i === last ? theme.pink : theme.purple);
+  });
+  circle(ctx, current, 10, "#73efd650");
+  circle(ctx, current, 6, "#e5fff9");
+  circle(ctx, current, 3.6, "#29ad97");
+  ctx.font = "600 12px system-ui";
+  const label = `k = ${state.step}`;
+  const labelX = clamp(current[0] + 12, 5, box.width - 57);
+  const labelY = clamp(current[1] - 25, 4, box.height - 27);
+  ctx.fillStyle = "#161628";
+  ctx.beginPath();
+  ctx.roundRect(labelX, labelY, 47, 21, 5);
+  ctx.fill();
+  ctx.fillStyle = theme.mint;
+  ctx.fillText(label, labelX+7, labelY+14);
+}
+
+function drawChart() {
+  const {ctx, width, height} = canvasBox(chart);
+  if (width < 45 || height < 30) return;
+  const rows = getRows();
+  const isGradient = state.chart === "gradient";
+  const values = rows.map(row => isGradient ? row.norm : row.value);
+  const threshold = tasks[state.task].eps;
+  const mapped = (value) => isGradient ? Math.log10(value) : value;
+  const mappedValues = values.map(mapped);
+  const padding = {left: 52, right: 12, top: 13, bottom: 24};
+  const all = isGradient ? [...mappedValues, mapped(threshold)] : mappedValues;
+  let min = Math.min(...all);
+  let max = Math.max(...all);
+  const margin = (max-min)*.075 || .1;
+  min -= margin;
+  max += margin;
+  const px = k => padding.left+k*(width-padding.left-padding.right)/(rows.length-1);
+  const py = n => height-padding.bottom-(n-min)/(max-min)*(height-padding.top-padding.bottom);
+  ctx.font = "11px system-ui";
+  ctx.textAlign = "right";
+  for (const tick of ticksBetween([min, max], 5)) {
+    const y = py(tick);
+    line(ctx, "#3d3b53", 1, [[padding.left,y],[width-padding.right,y]]);
+    ctx.fillStyle = "#b1afc5";
+    ctx.fillText(isGradient ? fmt(10**tick, tick < -1 ? 3 : 2) : fmt(tick, 2), padding.left-7, y+4);
+  }
+  if (isGradient) {
+    ctx.setLineDash([4,3]);
+    line(ctx, theme.pink, 1, [[padding.left,py(mapped(threshold))],[width-padding.right,py(mapped(threshold))]]);
+    ctx.setLineDash([]);
+  }
+  chartPoints = mappedValues.map((value, k) => [px(k),py(value)]);
+  const active = chartPoints[state.step];
+  line(ctx, "#ea9da455", 1, [[active[0],padding.top],[active[0],height-padding.bottom]]);
+  const fill = ctx.createLinearGradient(0,padding.top,0,height-padding.bottom);
+  fill.addColorStop(0, "#73efd645");
+  fill.addColorStop(1, "#73efd603");
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.moveTo(chartPoints[0][0],height-padding.bottom);
+  chartPoints.forEach(([x,y]) => ctx.lineTo(x,y));
+  ctx.lineTo(chartPoints.at(-1)[0],height-padding.bottom);
+  ctx.closePath();
+  ctx.fill();
+  line(ctx, theme.mint, 2, chartPoints);
+  chartPoints.forEach((point, k) => {
+    circle(ctx, point, k === state.step ? 4.3 : 2.8, k === state.step ? theme.pink : theme.mint);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#b1afc5";
+    ctx.fillText(k, point[0], height-6);
+  });
+}
+
+function redraw() {
+  if (raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    drawScene();
+    drawChart();
+  });
+}
+
+function setPressed(selector, predicate) {
+  qa(selector).forEach(button => button.setAttribute("aria-pressed", String(predicate(button.dataset))));
+}
+
+function updateTable() {
+  const table = q("#iteration-table");
+  const dim = tasks[state.task].start.length;
+  const labels = ["k", ...["x","y","z"].slice(0, dim), "f(Pₖ)", ...["∂f/∂x","∂f/∂y","∂f/∂z"].slice(0, dim), "αₖ"];
+  const head = labels.map(label => `<th scope="col">${label}</th>`).join("");
+  const body = getRows().map((row, i) => {
+    const cells = [...row.point,row.value,...row.gradient].map(value => `<td>${fmt(value)}</td>`).join("");
+    return `<tr><td><button type="button" data-step="${i}" aria-label="Итерация ${i}">${i}</button></td>${cells}<td>${row.alpha === null ? "—" : fmt(row.alpha)}</td></tr>`;
+  }).join("");
+  table.innerHTML = `<thead><tr>${head}</tr></thead><tbody>${body}</tbody>`;
+}
+
+function setStep(step, {keepPlaying = false} = {}) {
+  if (!keepPlaying) pause();
+  const rows = getRows();
+  state.step = clamp(step, 0, rows.length-1);
+  const i = state.step;
+  const row = rows[i];
+  const task = tasks[state.task];
+  q("#step").max = rows.length-1;
+  q("#step").value = i;
+  q("#step").setAttribute("aria-valuetext", `Итерация ${i} из ${rows.length-1}`);
+  q("#step-readout").textContent = `${i} / ${rows.length-1}`;
+  q("#iteration").textContent = `k = ${i}`;
+  q("#metric").textContent = fmt(row.value);
+  q("#coords").innerHTML = row.point.map((value,j) => `<div class="coord"><span>${"xyz"[j]}</span>${fmt(value,4)}</div>`).join("");
+  q("#derivatives").innerHTML = row.gradient.map((value,j) => `<div class="coord"><span>∂${"xyz"[j]}</span>${fmt(value,4)}</div>`).join("");
+  q("#criterion").textContent = `‖∇f‖∞ = ${fmt(row.norm,4)} · порог ${fmt(task.eps,2)}`;
+  q("#status").textContent = row.alpha === null ? "Условие выполнено" : "Продолжаем спуск";
+  q("#status").classList.toggle("done", row.alpha === null);
+  q("#alpha").textContent = row.alpha === null ? "Остановка по градиенту" : `α${i < 10 ? "₀₁₂₃₄₅₆₇₈₉"[i] : "ₖ"} = ${fmt(row.alpha)}`;
+  q("#previous").disabled = i === 0;
+  q("#next").disabled = i === rows.length-1;
+  qa("#iteration-table tbody tr").forEach((tr, k) => {
+    tr.classList.toggle("current", i === k);
+    const button = tr.querySelector("button");
+    if (i === k) button.setAttribute("aria-current", "step");
+    else button.removeAttribute("aria-current");
+  });
+  redraw();
+}
+
+function setView(view) {
+  state.view = view;
+  state.camera = {...initialCamera};
+  surfaceCache = null;
+  const isSlice = state.task === 1 && view === "slice";
+  setPressed("[data-view]", data => data.view === view);
+  q("#scene-title").textContent = isSlice ? "Сечение при z = −y/2" : state.task === 0 ? "Поверхность функции" : "Траектория в пространстве";
+  q("#scene-note").textContent = isSlice ? "Точки показаны в проекции на сечение" : "Перетащите, чтобы повернуть";
+  scene.setAttribute("aria-label", `${q("#scene-title").textContent}. Стрелки вращают, плюс и минус меняют масштаб.`);
+  redraw();
+}
+
+function setTask(taskIndex) {
+  state.task = taskIndex;
+  const task = tasks[taskIndex];
+  setPressed("[data-task]", data => Number(data.task) === taskIndex);
+  q("#formula").textContent = task.formula;
+  q("#view-mode").hidden = taskIndex === 0;
+  q("#method").textContent = task.method;
+  q("#exact").textContent = task.exact;
+  setView("trajectory");
+  setChart("value");
+  updateTable();
+  setStep(0);
+}
+
+function setChart(metric) {
+  state.chart = metric;
+  const gradient = metric === "gradient";
+  q("#tooltip").hidden = true;
+  setPressed("[data-chart]", data => data.chart === metric);
+  q("#chart-caption").textContent = gradient ? "Логарифмическая шкала. Пунктиром показан порог остановки." : "Нажмите на точку, чтобы перейти к той итерации.";
+  chart.setAttribute("aria-label", gradient ? "График максимального модуля производной" : "График значения функции по итерациям");
+  redraw();
+}
+
+function pause() {
+  if (state.timer !== null) clearInterval(state.timer);
+  state.timer = null;
+  q("#play").textContent = "Пуск";
+  q("#play").setAttribute("aria-label","Воспроизвести итерации");
+}
+
+function play() {
+  if (state.timer !== null) {
+    pause();
+    return;
+  }
+  if (state.step === getRows().length-1) setStep(0);
+  state.timer = setInterval(() => {
+    setStep(state.step+1, {keepPlaying:true});
+    if (state.step === getRows().length-1) pause();
+  }, 720);
+  q("#play").textContent = "Пауза";
+  q("#play").setAttribute("aria-label","Приостановить итерации");
+}
+
+function cameraAction(action) {
+  if (action === "reset") state.camera = {...initialCamera};
+  else state.camera.zoom = clamp(state.camera.zoom * (action === "in" ? 1.17 : 1/1.17), .58, 2.5);
+  redraw();
+}
+
+qa("[data-task]").forEach(button => button.addEventListener("click", () => setTask(Number(button.dataset.task))));
+qa("[data-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
+qa("[data-chart]").forEach(button => button.addEventListener("click", () => setChart(button.dataset.chart)));
+qa("[data-camera]").forEach(button => button.addEventListener("click", () => cameraAction(button.dataset.camera)));
+q("#play").addEventListener("click", play);
+q("#previous").addEventListener("click", () => setStep(state.step-1));
+q("#next").addEventListener("click", () => setStep(state.step+1));
+q("#step").addEventListener("input", event => setStep(Number(event.target.value)));
+q("#iteration-table").addEventListener("click", event => {
+  const button = event.target.closest("[data-step]");
+  if (button) setStep(Number(button.dataset.step));
+});
+q(".jump").addEventListener("click", () => { q("#iterations").open = true; });
+
+let pointer;
+scene.addEventListener("pointerdown", event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  pointer = {id:event.pointerId, x:event.clientX, y:event.clientY, movement:0};
+  scene.setPointerCapture(event.pointerId);
+});
+scene.addEventListener("pointermove", event => {
+  if (!pointer || event.pointerId !== pointer.id) return;
+  const dx = event.clientX-pointer.x;
+  const dy = event.clientY-pointer.y;
+  pointer.movement += Math.abs(dx)+Math.abs(dy);
+  pointer.x = event.clientX;
+  pointer.y = event.clientY;
+  state.camera.azimuth += dx*.008;
+  state.camera.tilt = clamp(state.camera.tilt+dy*.008, .16, 1.40);
+  redraw();
+});
+scene.addEventListener("pointerup", event => {
+  if (!pointer || event.pointerId !== pointer.id) return;
+  if (pointer.movement < 5) {
+    const box = scene.getBoundingClientRect();
+    const distances = scenePoints.map(([x,y]) => Math.hypot(event.clientX-box.left-x, event.clientY-box.top-y));
+    const distance = Math.min(...distances);
+    if (distance < 16) setStep(distances.indexOf(distance));
+  }
+  pointer = null;
+});
+scene.addEventListener("pointercancel", () => {pointer = null;});
+scene.addEventListener("keydown", event => {
+  if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","+","=","-","Home"].includes(event.key)) return;
+  event.preventDefault();
+  if (event.key === "ArrowLeft") state.camera.azimuth -= .14;
+  if (event.key === "ArrowRight") state.camera.azimuth += .14;
+  if (event.key === "ArrowUp") state.camera.tilt = clamp(state.camera.tilt-.12,.16,1.4);
+  if (event.key === "ArrowDown") state.camera.tilt = clamp(state.camera.tilt+.12,.16,1.4);
+  if (event.key === "+" || event.key === "=") cameraAction("in");
+  if (event.key === "-") cameraAction("out");
+  if (event.key === "Home") cameraAction("reset");
+  redraw();
+});
+function nearestChartIndex(event) {
+  const x = event.clientX-chart.getBoundingClientRect().left;
+  const distances = chartPoints.map(([px]) => Math.abs(x-px));
+  return distances.indexOf(Math.min(...distances));
+}
+chart.addEventListener("pointermove", event => {
+  const i = nearestChartIndex(event);
+  if (i < 0) return;
+  const row = getRows()[i];
+  const tip = q("#tooltip");
+  tip.textContent = `k = ${i} · ${fmt(state.chart === "gradient" ? row.norm : row.value, 5)}`;
+  tip.hidden = false;
+  tip.style.left = `${clamp(chartPoints[i][0]+6,0,Math.max(0,chart.clientWidth-tip.offsetWidth))}px`;
+});
+chart.addEventListener("pointerleave", () => {q("#tooltip").hidden = true;});
+chart.addEventListener("click", event => {
+  const i = nearestChartIndex(event);
+  if (i >= 0) setStep(i);
+});
+new ResizeObserver(redraw).observe(scene);
+new ResizeObserver(redraw).observe(chart);
+setTask(0);
+</script>
+</body>
+</html>
+
